@@ -31,6 +31,7 @@ mr25-robot-udp-control/
 ├── docs/
 │   └── architecture.md     # Architecture dossier (class diagram, Gantt, post-test review in French)
 ├── requirements.txt        # pyserial dependency
+├── LICENSE
 └── .gitignore
 ```
 
@@ -59,3 +60,7 @@ python3 src/client.py
 ```
 
 **Author:** Tao Battarel *(co-authored with an anonymized teammate)*
+
+## License
+
+This project is licensed under the [MIT](LICENSE) License.

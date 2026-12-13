@@ -6,6 +6,16 @@ __pycache__/
 venv/
 .pytest_cache/
 
+# LaTeX sources & temp files
+*.tex
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
 # IDE & OS
 .vscode/
 .idea/
