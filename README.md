@@ -1,46 +1,48 @@
-# Pilotage Client/Serveur UDP & Navigation Autonome — Robot MR-25
+# MR-25 Mobile Robot — Multi-Threaded UDP/JSON Controller & Autonomous Navigation
 
-Architecture client/serveur Python sur **UDP/JSON** pour le pilotage temps réel et la navigation autonome d'un robot mobile **MACE Robotics MR-25** (Raspberry Pi 3 + Raspberry Pi Pico).
+Python **UDP/JSON** client-server control architecture providing low-latency manual teleoperation and autonomous corridor navigation for the **MACE Robotics MR-25** robot (Raspberry Pi 3 + Raspberry Pi Pico).
 
-## Architecture technique et concepts mis en œuvre
+## Overview
 
-- **Communication réseau temps réel (`UDP` + `JSON`)** : échanges asynchrones à faible latence via sockets `AF_INET` / `SOCK_DGRAM` (`ROBOT_IP`, `ROBOT_PORT` configurables par variables d'environnement). Protocole applicatif JSON supportant les ordres `AUTO_ON`, `AUTO_OFF`, `AVANCE`, `RECULE`, `GAUCHE`, `DROITE`, `STOP` et `EXIT` avec consigne de vitesse (`0–100 %`).
-- **Interface matériel / liaison série** : côté robot, les commandes haut niveau s'appuient sur l'API constructeur `MR25` (liaison série `pyserial` vers le Raspberry Pi Pico pilotant les moteurs CC avec encodeurs magnétiques, les 5 capteurs laser Time-of-Flight `VL6180X`, le buzzer et le moniteur batterie I2C `INA219`).
-- **Concurrence multi-threadée (`threading`)** :
-  - Thread principal (`Reception`) : écoute UDP non bloquante des ordres opérateur, avec **préemption prioritaire** du contrôle manuel sur le mode autonome.
-  - Thread embarqué (`CerveauAutonome`) : boucle d'asservissement à ~100 Hz (`time.sleep(0.01)`) effectuant l'acquisition des 5 capteurs ToF, le calcul de trajectoire et l'envoi des consignes différentielles aux roues gauche/droite.
-- **Algorithme de suivi de mur & évitement** :
-  - Pondération spatiale asymétrique des capteurs latéraux et diagonaux (`espace_gauche`, `espace_droit`) pour détecter les ouvertures dans un circuit.
-  - Commande proportionnelle différentielle intégrant un facteur d'anticipation de proximité frontale (`s[2]`) et un seuil critique d'esquive (`95 mm`).
-- **IHM opérateur (`Tkinter`)** : interface graphique permettant le réglage dynamique de la puissance, l'activation du mode autonome, le pilotage au clavier (`ZQSD` / flèches) et l'arrêt d'urgence (`Espace`).
+The system decouples non-blocking network command reception from a ~100 Hz onboard sensor/actuator control loop, allowing instantaneous manual override over autonomous obstacle avoidance and wall-following behaviors. *(The technical architecture report [`docs/architecture.md`](docs/architecture.md) is kept in its original French version.)*
 
-> **Note sur les dépendances matérielles :** les bibliothèques constructeur `MR25` et `INA219` installées sur l'image système du robot ne sont pas redistribuées dans ce dépôt.
+## Key Features
 
-## Arborescence
+- **Low-Latency UDP/JSON Protocol (`AF_INET` / `SOCK_DGRAM`)**: structured JSON commands (`AUTO_ON`, `AUTO_OFF`, `AVANCE`, `RECULE`, `GAUCHE`, `DROITE`, `STOP`, `EXIT`) with dynamic motor speed (`0–100%`) and environment-configurable endpoints (`ROBOT_IP`, `ROBOT_PORT`, `ROBOT_BIND_IP`).
+- **Embedded Serial Hardware Layer**: interfaces with the Raspberry Pi Pico microcontroller via the target `MR25` library (`pyserial`) to drive dual DC motors (100 RPM with magnetic encoders), poll 5 **VL6180X** Time-of-Flight laser sensors, and trigger the onboard buzzer / `INA219` battery monitor.
+- **Real-Time Concurrency (`threading`)**:
+  - `Reception` (main thread): listens for UDP datagrams and enforces **strict manual preemption** (`mode_auto = False`) whenever a manual command arrives.
+  - `CerveauAutonome` (background thread): executes a ~100 Hz (`time.sleep(0.01)`) sense-decide-actuate loop.
+- **Proportional Wall-Following & Obstacle Avoidance**: asymmetric spatial weighting of lateral/diagonal ToF sensors, front-proximity gain scaling, critical 95 mm avoidance reflex, and post-test failure analysis documented in [`docs/architecture.md`](docs/architecture.md).
+- **Operator GUI (`Tkinter`)**: speed slider, autonomous race toggle, `ZQSD`/arrow-key bindings, and `Space` emergency stop.
+
+> **Hardware Dependencies:** Target vendor libraries (`MR25`, `INA219`) preinstalled on the robot Raspberry Pi image are not redistributed in this repository.
+
+## Structure
 
 ```text
 mr25-robot-udp-control/
 ├── src/
-│   ├── client.py           # IHM Tkinter et émetteur de commandes UDP/JSON
-│   └── server.py           # Serveur UDP multi-threadé + navigation autonome (CerveauAutonome)
+│   ├── client.py           # Tkinter GUI & UDP/JSON command sender
+│   └── server.py           # Multi-threaded UDP server & autonomous controller
 ├── tests/
-│   ├── test_buzzer.py      # Script de test fréquentiel du buzzer embarqué
-│   └── test_motors.py      # Rampe de test des actionneurs gauche/droite
+│   ├── test_buzzer.py      # Embedded buzzer frequency test
+│   └── test_motors.py      # Left/right motor speed ramp test
 ├── docs/
-│   └── architecture.md     # Dossier d'architecture (diagramme de classes, Gantt, bilan critique)
-├── requirements.txt        # Dépendance pyserial
+│   └── architecture.md     # Architecture dossier (class diagram, Gantt, post-test review in French)
+├── requirements.txt        # pyserial dependency
 └── .gitignore
 ```
 
-## Exécution
+## Build & Run
 
-### 1. Installer les dépendances
+### 1. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 2. Lancer le serveur sur le robot (Raspberry Pi 3 avec `MR25` dans le `PYTHONPATH`)
+### 2. Start the Robot Server (on Raspberry Pi 3 with `MR25` in `PYTHONPATH`)
 
 ```bash
 export ROBOT_BIND_IP=0.0.0.0
@@ -48,10 +50,12 @@ export ROBOT_PORT=8888
 python3 src/server.py
 ```
 
-### 3. Lancer l'IHM cliente sur le poste de contrôle
+### 3. Launch the Operator GUI (on Control Workstation)
 
 ```bash
-export ROBOT_IP=192.168.4.1   # Adresse IP locale du robot
+export ROBOT_IP=192.168.4.1
 export ROBOT_PORT=8888
-python src/client.py
+python3 src/client.py
 ```
+
+**Author:** Tao Battarel *(co-authored with an anonymized teammate)*
